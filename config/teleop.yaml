@@ -1,0 +1,16 @@
+teleop:
+  active_profile: "tilt_joystick"
+  expected_input_hz: 50.0
+  max_input_age_sec: 0.20
+  deadband:
+    tilt_rad: 0.05
+    rotation_rad: 0.08
+    linear_norm: 0.05
+  sensitivity:
+    linear_max_m_s: 3.00
+    angular_max_rad_s: 3.00
+    slider_z_scaling: 1.00
+  filter:
+    low_pass_alpha: 0.35
+    slew_rate_linear_m_s2: 6.00
+    slew_rate_angular_rad_s2: 6.00

@@ -1,0 +1,21 @@
+safety:
+  enable_live_actuation: false
+  command_watchdog_timeout_sec: 0.20
+  feedback_watchdog_timeout_sec: 0.50
+  require_valid_joint_states: true
+  min_joint_state_messages: 5
+  limits:
+    joint_limits_rad:
+      - [-2.5, 2.5]
+      - [-2.5, 2.5]
+      - [-2.5, 2.5]
+      - [-2.5, 2.5]
+      - [-2.5, 2.5]
+      - [-2.5, 2.5]
+    cartesian_limits:
+      max_linear_velocity_m_s: 0.30
+      max_angular_velocity_rad_s: 0.60
+    max_torque_nm: 100.0
+  fault_recovery:
+    auto_clear_on_reconnect: false
+    require_explicit_acknowledgement: true

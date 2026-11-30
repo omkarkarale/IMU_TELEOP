@@ -1,0 +1,20 @@
+controller_mapping:
+  controller_name: "cartesian_jogging_controller"
+  controller_type: "addverb_cobot_controllers/CartesianJoggingController"
+  command_topic: "/cartesian_jogging_controller/cartesian_jogging/command"
+  message_type: "geometry_msgs/msg/Twist"
+  fields:
+    linear: ["x", "y", "z"]
+    angular: ["x", "y", "z"]
+  coordinate_frame: "base_link"
+  units:
+    linear: "m/s"
+    angular: "rad/s"
+  switch_service: "/controller_manager/switch_controller"
+  list_service: "/controller_manager/list_controllers"
+  conflicting_controllers:
+    - "joint_jogging_controller"
+    - "ptp_joint_controller"
+    - "ptp_tcp_controller"
+    - "velocity_controller"
+  verification_source: "/home/mbftlcobot/cobot_ros2_ws/src/Syncro_5/cobot_ros2/addverb_cobot_control/config/ros2_controllers.yaml"
