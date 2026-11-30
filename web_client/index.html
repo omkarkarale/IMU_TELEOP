@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Syncro 5 — Phone IMU Teleop</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body {
+      background-color: #121217;
+      color: #e0e0e0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      padding: 12px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #1e1e26;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .badge {
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-weight: bold;
+    }
+    .badge-disconnected { background: #d32f2f; color: #fff; }
+    .badge-connected { background: #2e7d32; color: #fff; }
+    
+    .card {
+      background: #1e1e26;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 8px;
+    }
+    .card-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #64b5f6;
+      margin-bottom: 6px;
+      font-weight: bold;
+    }
+    .data-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 4px;
+      font-family: monospace;
+    }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    button {
+      flex: 1;
+      background: #2b2b36;
+      color: #fff;
+      border: 1px solid #444;
+      padding: 12px 8px;
+      border-radius: 6px;
+      font-weight: bold;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button:active { background: #444; }
+    .btn-calib { background: #0277bd; }
+    
+    .slider-container {
+      margin-bottom: 8px;
+    }
+    .slider-label {
+      font-size: 12px;
+      color: #aaa;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+    input[type=range] {
+      width: 100%;
+      height: 28px;
+      accent-color: #64b5f6;
+    }
+    
+    #deadman {
+      flex: 1;
+      background: #b71c1c;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: bold;
+      border-radius: 12px;
+      border: 2px solid #ff5252;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+      touch-action: none;
+    }
+    #deadman.active {
+      background: #2e7d32;
+      border-color: #66bb6a;
+      box-shadow: 0 0 20px rgba(76,175,80,0.6);
+    }
+    .conn-input-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .conn-input-row input {
+      flex: 1;
+      background: #222;
+      border: 1px solid #444;
+      color: #fff;
+      padding: 8px;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    .conn-input-row button {
+      flex: 0 0 90px;
+      padding: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div style="font-weight: bold;">Syncro 5 IMU Teleop</div>
+    <div id="statusBadge" class="badge badge-disconnected">DISCONNECTED</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">PC Connection</div>
+    <div class="conn-input-row">
+      <input type="text" id="wsHost" placeholder="PC IP">
+      <button id="btnConnect">Connect</button>
+    </div>
+    <div id="connHint" style="font-size: 11px; color: #aaa;"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Motion Telemetry</div>
+    <div class="data-row"><span>Sensors:</span><span id="txtSensors">WAITING</span></div>
+    <div class="data-row"><span>Calibrated:</span><span id="txtCalib">NO</span></div>
+    <div class="data-row"><span>Tilt Fwd/Back (Y):</span><span id="txtPitch">0.00</span></div>
+    <div class="data-row"><span>Tilt Left/Right (X):</span><span id="txtRoll">0.00</span></div>
+    <div class="data-row"><span>Z-Slider (Z):</span><span id="txtZ">0.00</span></div>
+    <div class="data-row" style="align-items: center; margin-top: 4px;">
+      <span>Standing Side:</span>
+      <select id="viewAngle" style="background:#2b2b36; color:#fff; border:1px solid #444; border-radius:4px; padding:3px 6px; font-size:12px;">
+        <option value="0" selected>0° (Default: Ahead = +Y)</option>
+        <option value="90">90° Left</option>
+        <option value="180">180° Opposite</option>
+        <option value="270">90° Right</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button id="btnPerms">1. Enable Sensors</button>
+    <button id="btnCalib" class="btn-calib">2. Calibrate</button>
+  </div>
+
+  <div class="slider-container card">
+    <div class="slider-label">
+      <span>Z-Axis Jogging</span>
+      <span id="sliderVal">0.00</span>
+    </div>
+    <input type="range" id="zSlider" min="-1" max="1" step="0.05" value="0" style="touch-action: pan-x;">
+  </div>
+
+  <div id="deadman" role="switch" aria-checked="false">TAP TO ENABLE MOTION (OFF)</div>
+
+  <script>
+    let ws = null;
+    let isConnected = false;
+    let isCalibrated = false;
+    let isDeadman = false;
+    let sensorsAttached = false;
+    let hasOrientationData = false;
+    let sessionId = "web-" + Math.random().toString(36).substring(2, 9);
+    let sequence = 0;
+
+    let currentPitch = 0, currentRoll = 0, currentYaw = 0;
+    let refPitch = 0, refRoll = 0, refYaw = 0;
+    let zValue = 0;
+
+    const wsHostInput = document.getElementById("wsHost");
+    wsHostInput.value = window.location.hostname || "192.168.189.13";
+
+    const statusBadge = document.getElementById("statusBadge");
+    const connHint = document.getElementById("connHint");
+    const txtSensors = document.getElementById("txtSensors");
+    const btnConnect = document.getElementById("btnConnect");
+    const btnPerms = document.getElementById("btnPerms");
+    const btnCalib = document.getElementById("btnCalib");
+    const deadman = document.getElementById("deadman");
+    const zSlider = document.getElementById("zSlider");
+    const viewAngleSelect = document.getElementById("viewAngle");
+
+    if (!window.isSecureContext) {
+      txtSensors.innerText = "BLOCKED (OPEN HTTPS)";
+      txtSensors.style.color = "#ff8a65";
+      connHint.innerText = "Tip: Open https://" + (window.location.hostname || "PC_IP") + ":8765 for phone IMU sensors.";
+    }
+
+    function updateZDisplay(val) {
+      zValue = val;
+      document.getElementById("sliderVal").innerText = zValue.toFixed(2);
+      document.getElementById("txtZ").innerText = zValue.toFixed(2);
+    }
+
+    function resetZSlider() {
+      zSlider.value = 0;
+      updateZDisplay(0);
+    }
+
+    zSlider.addEventListener("input", (e) => {
+      updateZDisplay(parseFloat(e.target.value) || 0);
+    });
+    zSlider.addEventListener("change", resetZSlider);
+    zSlider.addEventListener("pointerup", resetZSlider);
+    zSlider.addEventListener("pointercancel", resetZSlider);
+
+    btnConnect.addEventListener("click", toggleConnection);
+
+    function toggleConnection() {
+      if (isConnected) {
+        if (ws) ws.close();
+        return;
+      }
+      const host = wsHostInput.value.trim() || window.location.hostname;
+      const proto = (window.location.protocol === "https:") ? "wss" : "ws";
+      const url = `${proto}://${host}:8765/?token=addverb_teleop_secure_key`;
+
+      statusBadge.innerText = "CONNECTING...";
+      statusBadge.className = "badge badge-disconnected";
+      connHint.innerText = `Connecting to ${proto}://${host}:8765 ...`;
+
+      ws = new WebSocket(url);
+      ws.onopen = () => {
+        isConnected = true;
+        statusBadge.innerText = "CONNECTED";
+        statusBadge.className = "badge badge-connected";
+        btnConnect.innerText = "Disconnect";
+        connHint.innerText = `Connected (${proto.toUpperCase()})`;
+      };
+      ws.onclose = () => {
+        isConnected = false;
+        setDeadman(false);
+        statusBadge.innerText = "DISCONNECTED";
+        statusBadge.className = "badge badge-disconnected";
+        btnConnect.innerText = "Connect";
+      };
+      ws.onerror = (e) => {
+        console.error(e);
+        if (proto === "wss" && window.location.port && window.location.port !== "8765") {
+          connHint.innerText = `WSS failed. Open https://${host}:8765 directly and accept the certificate.`;
+        } else {
+          connHint.innerText = `Connection error to ${proto}://${host}:8765`;
+        }
+      };
+    }
+
+    function attachOrientationListener() {
+      if (!sensorsAttached) {
+        window.addEventListener("deviceorientation", handleOrientation);
+        sensorsAttached = true;
+      }
+      btnPerms.innerText = "Sensors Listening";
+    }
+
+    async function enableSensors(fromGesture) {
+      if (typeof DeviceOrientationEvent === "undefined") {
+        txtSensors.innerText = "UNSUPPORTED";
+        txtSensors.style.color = "#ff8a65";
+        return;
+      }
+      if (typeof DeviceOrientationEvent.requestPermission === "function") {
+        if (!fromGesture) return;
+        try {
+          const perm = await DeviceOrientationEvent.requestPermission();
+          if (perm === "granted") {
+            attachOrientationListener();
+          } else {
+            txtSensors.innerText = "DENIED";
+            txtSensors.style.color = "#e57373";
+          }
+        } catch (e) {
+          alert("Sensor permission error: " + e);
+        }
+      } else {
+        attachOrientationListener();
+      }
+    }
+
+    btnPerms.addEventListener("click", () => enableSensors(true));
+    enableSensors(false);
+
+    function wrapAngleDeg(delta) {
+      return ((delta % 360) + 540) % 360 - 180;
+    }
+
+    function mapTiltToBaseXY(fwdNorm, rightNorm) {
+      // Base frame (0 deg): Right -> +X, Ahead -> +Y
+      const angle = viewAngleSelect.value;
+      if (angle === "90") return { x: fwdNorm, y: -rightNorm };
+      if (angle === "180") return { x: -rightNorm, y: -fwdNorm };
+      if (angle === "270") return { x: -fwdNorm, y: rightNorm };
+      return { x: rightNorm, y: fwdNorm };
+    }
+
+    function computeMappedXY(useRef) {
+      const dPitch = useRef ? wrapAngleDeg(currentPitch - refPitch) : currentPitch;
+      const dRoll = useRef ? wrapAngleDeg(currentRoll - refRoll) : currentRoll;
+
+      // Tilting phone ahead lowers beta (dPitch < 0) -> positive forward intent
+      const fwdNorm = Math.max(-1, Math.min(1, -dPitch / 40.0));
+      // Tilting phone right increases gamma (dRoll > 0) -> positive right intent
+      const rightNorm = Math.max(-1, Math.min(1, dRoll / 40.0));
+
+      return mapTiltToBaseXY(fwdNorm, rightNorm);
+    }
+
+    function handleOrientation(e) {
+      if (e.beta === null && e.gamma === null) {
+        if (!hasOrientationData) {
+          txtSensors.innerText = window.isSecureContext ? "NO HARDWARE DATA" : "BLOCKED (USE HTTPS)";
+          txtSensors.style.color = "#ff8a65";
+        }
+        return;
+      }
+      if (!hasOrientationData) {
+        hasOrientationData = true;
+        txtSensors.innerText = "ACTIVE";
+        txtSensors.style.color = "#81c784";
+        btnPerms.innerText = "Sensors Active";
+      }
+
+      currentPitch = e.beta || 0;
+      currentRoll = e.gamma || 0;
+      currentYaw = e.alpha || 0;
+
+      const xy = computeMappedXY(isCalibrated);
+      document.getElementById("txtPitch").innerText = xy.y.toFixed(2);
+      document.getElementById("txtRoll").innerText = xy.x.toFixed(2);
+    }
+
+    btnCalib.addEventListener("click", () => {
+      refPitch = currentPitch;
+      refRoll = currentRoll;
+      refYaw = currentYaw;
+      isCalibrated = true;
+      document.getElementById("txtCalib").innerText = "YES (LOCKED)";
+      document.getElementById("txtCalib").style.color = "#81c784";
+      document.getElementById("txtPitch").innerText = "0.00";
+      document.getElementById("txtRoll").innerText = "0.00";
+    });
+
+    function buildPayload() {
+      const xy = isCalibrated ? computeMappedXY(true) : { x: 0, y: 0 };
+
+      return {
+        protocol_version: 1,
+        type: "teleop_input",
+        session_id: sessionId,
+        sequence: ++sequence,
+        timestamp_monotonic_ns: Math.round(performance.now() * 1000000),
+        deadman: isDeadman,
+        calibrated: isCalibrated,
+        profile: "tilt_joystick",
+        orientation: { qx: 0, qy: 0, qz: 0, qw: 1 },
+        angular_velocity: { x: 0, y: 0, z: 0 },
+        normalized_linear: { x: xy.x, y: xy.y, z: zValue },
+        normalized_angular: { x: 0, y: 0, z: 0 }
+      };
+    }
+
+    function sendTelemetryNow() {
+      if (!isConnected || !ws || ws.readyState !== WebSocket.OPEN) return;
+      ws.send(JSON.stringify(buildPayload()));
+    }
+
+    const setDeadman = (state) => {
+      const changed = (isDeadman !== state);
+      isDeadman = state;
+      deadman.setAttribute("aria-checked", state ? "true" : "false");
+      if (state) {
+        deadman.classList.add("active");
+        deadman.innerText = "MOTION ENABLED (TAP TO STOP)";
+      } else {
+        deadman.classList.remove("active");
+        deadman.innerText = "TAP TO ENABLE MOTION (OFF)";
+      }
+      if (changed) {
+        sendTelemetryNow();
+      }
+    };
+
+    deadman.addEventListener("click", (e) => {
+      e.preventDefault();
+      setDeadman(!isDeadman);
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        setDeadman(false);
+      }
+    });
+
+    setInterval(sendTelemetryNow, 20);
+  </script>
+</body>
+</html>
